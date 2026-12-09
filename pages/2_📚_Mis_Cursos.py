@@ -5,8 +5,10 @@ import streamlit as st
 import utils
 import simuladores
 import simuladores_ecom  # noqa: F401  (registra los laboratorios de Econometría)
+import simuladores_est  # noqa: F401  (registra los laboratorios de Estadística)
 import figuras
 import figuras_ecom  # noqa: F401  (registra las figuras de Econometría)
+import figuras_est  # noqa: F401  (registra las figuras de Estadística)
 import ejecutor
 
 st.set_page_config(
