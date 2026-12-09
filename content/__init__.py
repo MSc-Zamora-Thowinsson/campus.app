@@ -8,5 +8,6 @@ from .economia import COURSE as ECONOMIA
 from .econometria import COURSE as ECONOMETRIA
 from .estadistica import COURSE as ESTADISTICA
 from .ia import COURSE as IA
+from .bioestadistica import COURSE as BIOESTADISTICA
 
-ALL_COURSES = [ESTADISTICA, ECONOMIA, ECONOMETRIA, IA]
+ALL_COURSES = [ESTADISTICA, ECONOMIA, ECONOMETRIA, BIOESTADISTICA, IA]
