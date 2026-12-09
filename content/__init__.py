@@ -7,5 +7,6 @@ esta carpeta y agrégalo a ALL_COURSES.
 from .economia import COURSE as ECONOMIA
 from .econometria import COURSE as ECONOMETRIA
 from .estadistica import COURSE as ESTADISTICA
+from .ia import COURSE as IA
 
-ALL_COURSES = [ESTADISTICA, ECONOMIA, ECONOMETRIA]
+ALL_COURSES = [ESTADISTICA, ECONOMIA, ECONOMETRIA, IA]
