@@ -52,6 +52,7 @@ def select_course(course_id, course_title):
     """Guarda el curso seleccionado en el estado de la sesión y navega a la página del curso."""
     st.session_state['current_course_id'] = course_id
     st.session_state['current_course_title'] = course_title
+    st.session_state.pop('current_lesson_id', None)  # al entrar a un curso se muestra su temario
     st.switch_page("pages/2_📚_Mis_Cursos.py")
 
 # --- Lógica de Autenticación ---

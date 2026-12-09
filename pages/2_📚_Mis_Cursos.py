@@ -87,6 +87,102 @@ def render_lesson_content(lesson):
         st.write("Contenido de la lección no disponible.")
 
 
+# --- Navegación entre lecciones ---
+def open_lesson(lesson_id):
+    st.session_state["current_lesson_id"] = lesson_id
+
+
+def close_lesson():
+    st.session_state.pop("current_lesson_id", None)
+
+
+def complete_and_go(user_id, lesson_id, next_id):
+    try:
+        utils.update_lesson_progress(user_id, lesson_id, True)
+    except Exception as e:
+        st.error(f"Error actualizando tu progreso: {e}")
+    if next_id:
+        st.session_state["current_lesson_id"] = next_id
+    else:
+        close_lesson()
+
+
+def scroll_to_top(token):
+    """Lleva la vista al inicio al abrir una lección (Streamlit conserva el scroll)."""
+    import streamlit.components.v1 as components
+    components.html(
+        f"""<script>
+        // {token}
+        const d = window.parent.document;
+        ['[data-testid="stMain"]', '[data-testid="stAppViewContainer"]', 'section.main']
+          .forEach(s => {{ const el = d.querySelector(s); if (el) el.scrollTo(0, 0); }});
+        window.parent.scrollTo(0, 0);
+        </script>""",
+        height=0,
+    )
+
+
+def show_lesson_view(course_id, user_id, lesson_id):
+    """Vista de página completa de una lección, con navegación secuencial."""
+    course = utils.get_course_details(course_id)
+    modules = utils.get_course_modules_and_lessons(course_id, user_id)
+    flat = [(m, l) for m in modules for l in m["lessons"]]
+    idx = next((i for i, (_, l) in enumerate(flat) if l["lesson_id"] == lesson_id), None)
+    if idx is None:
+        close_lesson()
+        st.rerun()
+
+    module, lesson = flat[idx]
+    prev_id = flat[idx - 1][1]["lesson_id"] if idx > 0 else None
+    next_id = flat[idx + 1][1]["lesson_id"] if idx < len(flat) - 1 else None
+
+    scroll_to_top(lesson_id)
+
+    # Barra lateral: lecciones del módulo actual
+    with st.sidebar:
+        st.markdown(f"**{module['title']}**")
+        for les in module["lessons"]:
+            icon = TYPE_ICONS.get(les["content_type"], "📄")
+            mark = "✅ " if les["completed"] else ""
+            st.button(
+                f"{mark}{icon} {les['title']}",
+                key=f"side_{les['lesson_id']}",
+                on_click=open_lesson,
+                args=(les["lesson_id"],),
+                type="primary" if les["lesson_id"] == lesson_id else "secondary",
+                width="stretch",
+            )
+
+    # Encabezado
+    st.button("← Volver al temario", on_click=close_lesson, key="back_top")
+    st.caption(f"{course['title']}  ›  {module['title']}")
+    st.progress((idx + 1) / len(flat), text=f"Lección {idx + 1} de {len(flat)} del curso")
+
+    # Contenido centrado para facilitar la lectura
+    _, center, _ = st.columns([1, 8, 1])
+    with center:
+        icon = TYPE_ICONS.get(lesson["content_type"], "📄")
+        st.title(f"{icon} {lesson['title']}")
+        if lesson["completed"]:
+            st.success("Lección completada")
+        st.divider()
+        render_lesson_content(lesson)
+        st.divider()
+
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            if prev_id:
+                st.button("← Anterior", on_click=open_lesson, args=(prev_id,), key="prev", width="stretch")
+        with c2:
+            label = "Marcar completada y continuar →" if next_id else "Marcar completada y finalizar"
+            st.button(label, on_click=complete_and_go, args=(user_id, lesson_id, next_id),
+                      key="complete", type="primary", width="stretch")
+        with c3:
+            if next_id:
+                st.button("Siguiente →", on_click=open_lesson, args=(next_id,), key="next", width="stretch")
+        st.button("Volver al temario", on_click=close_lesson, key="back_bottom")
+
+
 # --- Vista Principal del Aula ---
 def show_course_aula(course_id, user_id):
     """Renderiza la página completa de un curso (Nivel 3)."""
@@ -152,9 +248,14 @@ def show_course_aula(course_id, user_id):
                             )
                         with col2:
                             icon = TYPE_ICONS.get(lesson["content_type"], "📄")
-                            with st.popover(f"{icon} **{lesson['title']}**", width="stretch"):
-                                st.subheader(lesson["title"])
-                                render_lesson_content(lesson)
+                            check = " ✅" if lesson["completed"] else ""
+                            st.button(
+                                f"{icon} {lesson['title']}{check}",
+                                key=f"open_{lesson['lesson_id']}",
+                                on_click=open_lesson,
+                                args=(lesson["lesson_id"],),
+                                width="stretch",
+                            )
 
     # --- Pestaña 2: Proyectos y Evaluaciones ---
     with tab2:
@@ -233,10 +334,17 @@ else:
         st.sidebar.success(f"Viendo curso:\n**{st.session_state['current_course_title']}**")
         st.sidebar.button("Cerrar Sesión", on_click=utils.logout, type="primary")
 
-        show_course_aula(
-            st.session_state["current_course_id"],
-            st.session_state["user_id"]
-        )
+        if st.session_state.get("current_lesson_id"):
+            show_lesson_view(
+                st.session_state["current_course_id"],
+                st.session_state["user_id"],
+                st.session_state["current_lesson_id"],
+            )
+        else:
+            show_course_aula(
+                st.session_state["current_course_id"],
+                st.session_state["user_id"]
+            )
     else:
         st.info("No has seleccionado ningún curso.")
         st.page_link("1_🏛️_Campus_Digital.py", label="Ir al Catálogo de Cursos", icon="🏛️")
