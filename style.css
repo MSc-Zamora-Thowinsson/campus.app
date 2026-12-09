@@ -134,3 +134,9 @@ div[data-testid="stMarkdownContainer"] tr:nth-child(even) td { background: #f7f9
 
 /* Botones de lección en el temario: alineados a la izquierda */
 div[data-testid="stExpander"] div[data-testid="stButton"] button { justify-content: flex-start; text-align: left; }
+
+/* Figuras de las lecturas */
+.fig-title {
+    font-weight: 800; color: #003366; font-size: 1rem;
+    margin: 1rem 0 .3rem 0; padding: .35rem .7rem; background: #f0f5ff; border-radius: 8px;
+}

@@ -4,6 +4,7 @@ import re
 import streamlit as st
 import utils
 import simuladores
+import figuras
 
 st.set_page_config(
     page_title="Mis Cursos",
@@ -75,6 +76,9 @@ def lesson_hero(lesson, module_title, meta):
     ctype = lesson["content_type"]
     badges = [f"<span class='badge'>{TYPE_ICONS.get(ctype, '📄')} {TYPE_LABELS.get(ctype, ctype)}</span>",
               f"<span class='badge'>⏱️ {reading_minutes(lesson)} min</span>"]
+    nfig = sum(len(v) for v in (meta.get("figs") or {}).values())
+    if nfig:
+        badges.append(f"<span class='badge'>📈 {nfig} figura{'s' if nfig > 1 else ''}</span>")
     if meta.get("widget"):
         badges.append("<span class='badge badge-lab'>🔬 Laboratorio interactivo</span>")
     if meta.get("retos"):
@@ -137,10 +141,23 @@ def render_reading(lesson, meta):
     n = len(sections)
     shown = min(st.session_state.get(key, 1), n)
 
-    for i, sec in enumerate(sections[:shown]):
+    figs = meta.get("figs") or {}
+    m = re.match(r"(\d+\.\d+)", lesson["title"])
+    num_leccion = m.group(1) if m else ""
+    contador = 0
+    for i, sec in enumerate(sections):
+        head = re.match(r"### (.+)", sec)
+        head = head.group(1).strip() if head else ""
+        sec_figs = [fg for h, lst in figs.items() if head.startswith(h) for fg in lst]
+        if i >= shown:
+            contador += len(sec_figs)
+            continue
         with st.container(border=True):
             st.markdown(f"<div class='step-tag'>Parte {i + 1} de {n}</div>", unsafe_allow_html=True)
             st.markdown(sec, unsafe_allow_html=True)
+            for fg in sec_figs:
+                contador += 1
+                figuras.render(fg, f"{num_leccion}.{contador}")
 
     if shown < n:
         st.progress(shown / n, text=f"Has leído {shown} de {n} partes")
