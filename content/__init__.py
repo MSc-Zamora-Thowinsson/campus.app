@@ -5,5 +5,6 @@ Cada curso declarado aquí se sincroniza en la base de datos al iniciar la app
 esta carpeta y agrégalo a ALL_COURSES.
 """
 from .economia import COURSE as ECONOMIA
+from .econometria import COURSE as ECONOMETRIA
 
-ALL_COURSES = [ECONOMIA]
+ALL_COURSES = [ECONOMIA, ECONOMETRIA]

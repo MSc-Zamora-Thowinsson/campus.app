@@ -20,15 +20,16 @@ GRIS, NEGRO = "#9ca3af", "#111827"
 # Motor de figuras
 # =============================================================================
 class Fig:
-    def __init__(self, xt, yt, xd, yd, title=None, h=330, w=None):
+    def __init__(self, xt, yt, xd, yd, title=None, h=330, w=None, x_raw=False):
         self.xt, self.yt, self.xd, self.yd, self.title, self.h, self.w = xt, yt, list(xd), list(yd), title, h, w
+        self.x_raw = x_raw          # True para años u otros valores sin separador de miles
         self.L = []
 
     _CO = "replace(replace(replace(format(datum.value, ','), /,/g, '|'), /[.]/g, ','), /[|]/g, '.')"
 
     def _x(self):
-        return alt.X("x:Q", title=self.xt, scale=alt.Scale(domain=self.xd, nice=False, zero=False),
-                     axis=alt.Axis(grid=False, tickCount=6, labelExpr=self._CO))
+        ax = alt.Axis(grid=False, tickCount=6, format="d") if self.x_raw else alt.Axis(grid=False, tickCount=6, labelExpr=self._CO)
+        return alt.X("x:Q", title=self.xt, scale=alt.Scale(domain=self.xd, nice=False, zero=False), axis=ax)
 
     def _y(self):
         return alt.Y("y:Q", title=self.yt, scale=alt.Scale(domain=self.yd, nice=False, zero=False),
@@ -83,6 +84,16 @@ class Fig:
         self.L.append(alt.Chart(df).mark_circle(size=size, color=color, opacity=1).encode(self._x(), self._y()))
         if label:
             self.txt(x, y, label, color=color, bold=True, dx=dx, dy=dy, align=align)
+        return self
+
+    def scatter(self, xs, ys, color=AZUL, size=28, op=0.55):
+        df = pd.DataFrame({"x": np.asarray(xs, float), "y": np.asarray(ys, float)})
+        self.L.append(alt.Chart(df).mark_circle(size=size, color=color, opacity=op, clip=True).encode(self._x(), self._y()))
+        return self
+
+    def stems(self, xs, ys, color=AZUL, w=6):
+        df = pd.DataFrame({"x": np.asarray(xs, float), "y": np.asarray(ys, float), "y0": 0.0})
+        self.L.append(alt.Chart(df).mark_rule(color=color, strokeWidth=w, clip=True).encode(self._x(), self._y(), y2="y0:Q"))
         return self
 
     def txt(self, x, y, t, color=NEGRO, size=12, bold=False, align="center", dx=0, dy=0):
