@@ -1,6 +1,7 @@
 import streamlit as st
 import sqlite3
 import hashlib # Para hashear contraseñas
+import json
 from contextlib import closing
 
 # --- Constantes ---
@@ -85,6 +86,13 @@ def init_db_tables(conn):
         resource_order INTEGER,
         FOREIGN KEY (course_id) REFERENCES courses (course_id) ON DELETE CASCADE
     );
+    CREATE TABLE IF NOT EXISTS lesson_notes (
+        user_id TEXT NOT NULL,
+        lesson_id TEXT NOT NULL,
+        note TEXT,
+        updated_at TEXT DEFAULT (datetime('now', '-5 hours')),
+        PRIMARY KEY (user_id, lesson_id)
+    );
     CREATE TABLE IF NOT EXISTS discussion_posts (
         post_id INTEGER PRIMARY KEY AUTOINCREMENT,
         course_id TEXT NOT NULL,
@@ -96,6 +104,11 @@ def init_db_tables(conn):
     );
     """
     conn.executescript(schema)
+    # Migraciones ligeras
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(lessons)").fetchall()]
+    if "meta" not in cols:
+        conn.execute("ALTER TABLE lessons ADD COLUMN meta TEXT")
+    conn.commit()
     print("Tablas creadas (si no existían).")
 
 def populate_db(conn):
@@ -306,13 +319,14 @@ def sync_course_content(conn, course):
         )
         for l_order, lesson in enumerate(module["lessons"], start=1):
             cur.execute(
-                """INSERT INTO lessons (lesson_id, module_id, title, content_type, content_data, lesson_order)
-                   VALUES (?, ?, ?, ?, ?, ?)
+                """INSERT INTO lessons (lesson_id, module_id, title, content_type, content_data, lesson_order, meta)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(lesson_id) DO UPDATE SET
                        module_id=excluded.module_id, title=excluded.title,
                        content_type=excluded.content_type, content_data=excluded.content_data,
-                       lesson_order=excluded.lesson_order""",
-                (lesson["id"], module["id"], lesson["title"], lesson["type"], lesson["content"], l_order),
+                       lesson_order=excluded.lesson_order, meta=excluded.meta""",
+                (lesson["id"], module["id"], lesson["title"], lesson["type"], lesson["content"], l_order,
+                 json.dumps(lesson.get("meta") or {}, ensure_ascii=False)),
             )
 
     for order, a in enumerate(course.get("assessments", []), start=1):
@@ -399,3 +413,21 @@ def add_discussion_post(course_id, user_id, author, message):
         conn.commit()
 
 
+
+
+def get_lesson_note(user_id, lesson_id):
+    with closing(get_db_connection()) as conn:
+        row = conn.execute("SELECT note FROM lesson_notes WHERE user_id = ? AND lesson_id = ?",
+                           (user_id, lesson_id)).fetchone()
+        return row["note"] if row else ""
+
+
+def save_lesson_note(user_id, lesson_id, note):
+    with closing(get_db_connection()) as conn:
+        conn.execute(
+            """INSERT INTO lesson_notes (user_id, lesson_id, note) VALUES (?, ?, ?)
+               ON CONFLICT(user_id, lesson_id) DO UPDATE SET note = excluded.note,
+               updated_at = datetime('now', '-5 hours')""",
+            (user_id, lesson_id, note),
+        )
+        conn.commit()

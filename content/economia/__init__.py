@@ -7,8 +7,14 @@ from datetime import datetime, timedelta
 
 from ._helpers import COURSE_ID
 from . import micro_1, micro_2, macro_1, macro_2
+from .interactividad import META
 
 MODULES = micro_1.MODULES + micro_2.MODULES + macro_1.MODULES + macro_2.MODULES
+
+# Adjunta la capa pedagógica (pregunta detonante, comprobación, laboratorio, retos)
+for _m in MODULES:
+    for _l in _m["lessons"]:
+        _l["meta"] = META.get(_l["id"].replace(f"{COURSE_ID}_", ""), {})
 
 DESCRIPTION = """
 Curso de 16 semanas que recorre los **principios de la Microeconomía y la Macroeconomía** con enfoque aplicado a Colombia.

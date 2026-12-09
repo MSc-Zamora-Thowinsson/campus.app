@@ -1,7 +1,9 @@
 import json
+import re
 
 import streamlit as st
 import utils
+import simuladores
 
 st.set_page_config(
     page_title="Mis Cursos",
@@ -34,6 +36,170 @@ def toggle_lesson_progress(user_id, lesson_id, current_status):
         st.error(f"Error actualizando tu progreso: {e}")
 
 
+# --- Utilidades pedagógicas ---
+TYPE_LABELS = {"lectura": "Lectura", "practica": "Práctica guiada", "quiz": "Evaluación", "video": "Video"}
+
+
+def lesson_meta(lesson):
+    try:
+        return json.loads(lesson.get("meta") or "{}")
+    except (TypeError, json.JSONDecodeError):
+        return {}
+
+
+def tidy_math(md):
+    """Separa con líneas en blanco las fórmulas en bloque ($$...$$) para que se rendericen centradas."""
+    return re.sub(r"(?m)^[ \t]*(\$\$.+?\$\$)[ \t]*$", r"\n\1\n", md)
+
+
+def split_sections(md):
+    """Divide una lectura en secciones a partir de los encabezados ###."""
+    md = tidy_math(md)
+    parts = re.split(r"(?m)^(?=### )", md.strip())
+    return [p.strip() for p in parts if p.strip()]
+
+
+def reading_minutes(lesson):
+    if lesson["content_type"] == "quiz":
+        try:
+            return max(len(json.loads(lesson["content_data"])), 3)
+        except Exception:
+            return 5
+    if lesson["content_type"] == "practica":
+        return 20
+    text = re.sub(r"```.*?```", "", lesson["content_data"] or "", flags=re.S)
+    return max(3, round(len(text.split()) / 160))
+
+
+def lesson_hero(lesson, module_title, meta):
+    ctype = lesson["content_type"]
+    badges = [f"<span class='badge'>{TYPE_ICONS.get(ctype, '📄')} {TYPE_LABELS.get(ctype, ctype)}</span>",
+              f"<span class='badge'>⏱️ {reading_minutes(lesson)} min</span>"]
+    if meta.get("widget"):
+        badges.append("<span class='badge badge-lab'>🔬 Laboratorio interactivo</span>")
+    if meta.get("retos"):
+        badges.append("<span class='badge badge-lab'>🎯 Reto verificable</span>")
+    objetivos = ""
+    if ctype == "lectura":
+        heads = [h.strip() for h in re.findall(r"(?m)^### (.+)$", lesson["content_data"])]
+        if heads:
+            items = "".join(f"<li>{h}</li>" for h in heads)
+            objetivos = f"<div class='hero-obj'><b>En esta lección vas a recorrer:</b><ul>{items}</ul></div>"
+    st.markdown(
+        f"<div class='lesson-hero'><div class='hero-mod'>{module_title}</div>"
+        f"<div class='hero-badges'>{''.join(badges)}</div>{objetivos}</div>",
+        unsafe_allow_html=True,
+    )
+    if meta.get("hook"):
+        st.markdown(f"<div class='hook'><div class='hook-t'>🤔 Para empezar, piensa…</div>{meta['hook']}</div>",
+                    unsafe_allow_html=True)
+
+
+def render_check(lesson, q):
+    lid = lesson["lesson_id"]
+    st.markdown("<div class='section-title'>✋ Comprueba tu comprensión</div>", unsafe_allow_html=True)
+    with st.container(border=True):
+        ans = st.radio(q["q"], q["options"], index=None, key=f"chk_{lid}")
+        if st.button("Comprobar", key=f"chk_btn_{lid}"):
+            right = q["options"][q["answer"]]
+            if ans is None:
+                st.warning("Elige una opción.")
+            elif ans == right:
+                st.success(f"¡Correcto! {q.get('explanation', '')}")
+            else:
+                st.error(f"Aún no. La respuesta es **{right}**. {q.get('explanation', '')} Vuelve a la sección correspondiente y repásala.")
+
+
+def render_notes(lesson, user_id):
+    lid = lesson["lesson_id"]
+    with st.expander("📝 Mis apuntes de esta lección"):
+        note = st.text_area("Escribe con tus palabras lo más importante (se guarda en tu cuenta):",
+                            value=utils.get_lesson_note(user_id, lid), key=f"note_{lid}", height=140)
+        if st.button("Guardar apuntes", key=f"note_btn_{lid}"):
+            utils.save_lesson_note(user_id, lid, note)
+            st.toast("Apuntes guardados ✍️")
+
+
+def render_lab(meta):
+    if not meta.get("widget"):
+        return
+    st.markdown("<div class='section-title'>🔬 Laboratorio interactivo</div>", unsafe_allow_html=True)
+    st.caption("Mueve los controles y observa qué cambia. Intenta predecir el resultado antes de mover cada control.")
+    with st.container(border=True):
+        simuladores.render(meta["widget"])
+
+
+# --- Lectura por pasos ---
+def render_reading(lesson, meta):
+    lid = lesson["lesson_id"]
+    sections = split_sections(lesson["content_data"])
+    key = f"steps_{lid}"
+    n = len(sections)
+    shown = min(st.session_state.get(key, 1), n)
+
+    for i, sec in enumerate(sections[:shown]):
+        with st.container(border=True):
+            st.markdown(f"<div class='step-tag'>Parte {i + 1} de {n}</div>", unsafe_allow_html=True)
+            st.markdown(sec, unsafe_allow_html=True)
+
+    if shown < n:
+        st.progress(shown / n, text=f"Has leído {shown} de {n} partes")
+        c1, c2 = st.columns([3, 1])
+        c1.button("Continuar leyendo ▼", key=f"more_{lid}", type="primary", width="stretch",
+                  on_click=lambda: st.session_state.__setitem__(key, shown + 1))
+        c2.button("Ver todo", key=f"all_{lid}", width="stretch",
+                  on_click=lambda: st.session_state.__setitem__(key, n))
+        if meta.get("widget") or meta.get("check"):
+            st.caption("🔓 Al terminar la lectura se desbloquean el laboratorio y la pregunta de comprobación.")
+        return False
+    return True
+
+
+# --- Práctica guiada con retos verificables ---
+def render_practice(lesson, meta):
+    lid = lesson["lesson_id"]
+    md = lesson["content_data"]
+    m = re.search(r"```python\n.*?```", md, flags=re.S)
+    enunciado = md[: m.start()].strip() if m else md
+    codigo = m.group(0) if m else ""
+    explicacion = md[m.end():].strip() if m else ""
+
+    with st.container(border=True):
+        st.markdown(tidy_math(enunciado), unsafe_allow_html=True)
+
+    retos = meta.get("retos") or []
+    if retos:
+        st.markdown("<div class='section-title'>🎯 Resuelve y verifica</div>", unsafe_allow_html=True)
+        st.caption("Resuelve a mano, en Excel o en Python, escribe tus resultados y verifícalos antes de ver la solución.")
+        with st.form(f"retos_{lid}"):
+            vals = [st.number_input(r["label"], value=None, format="%.4f", key=f"reto_{lid}_{i}",
+                                    placeholder="Tu respuesta") for i, r in enumerate(retos)]
+            ok = st.form_submit_button("Verificar mis respuestas", type="primary")
+        if ok:
+            aciertos = 0
+            for r, v in zip(retos, vals):
+                if v is None:
+                    st.warning(f"**{r['label']}**: sin responder.")
+                elif abs(v - r["answer"]) <= r["tol"] + 1e-9:
+                    aciertos += 1
+                    st.success(f"**{r['label']}**: ✔ correcto.")
+                else:
+                    pista = f" Pista: {r['hint']}" if r.get("hint") else ""
+                    st.error(f"**{r['label']}**: revisa tu cálculo.{pista}")
+            st.session_state[f"tried_{lid}"] = True
+            st.metric("Aciertos", f"{aciertos}/{len(retos)}")
+            if aciertos == len(retos):
+                st.balloons()
+
+    if codigo:
+        tried = st.session_state.get(f"tried_{lid}", not retos)
+        label = "💻 Ver la solución en Python" if tried else "💻 Ver la solución en Python (inténtalo primero 😉)"
+        with st.expander(label):
+            st.markdown(codigo)
+            if explicacion:
+                st.markdown(tidy_math(explicacion), unsafe_allow_html=True)
+
+
 # --- Quiz ---
 def render_quiz(lesson):
     try:
@@ -41,50 +207,68 @@ def render_quiz(lesson):
     except (TypeError, json.JSONDecodeError):
         st.warning("Este quiz no tiene un formato válido.")
         return
-
-    st.caption(f"{len(questions)} preguntas · Selecciona una respuesta por pregunta y pulsa «Calificar».")
-    with st.form(key=f"quiz_form_{lesson['lesson_id']}"):
+    lid = lesson["lesson_id"]
+    st.caption(f"{len(questions)} preguntas · Responde todas y pulsa «Calificar». Meta: 70% o más.")
+    graded = st.session_state.get(f"graded_{lid}", False)
+    with st.form(key=f"quiz_form_{lid}"):
         answers = []
         for i, q in enumerate(questions, start=1):
-            answers.append(
-                st.radio(
-                    f"**{i}. {q['q']}**",
-                    q["options"],
-                    index=None,
-                    key=f"quiz_{lesson['lesson_id']}_{i}",
-                )
-            )
+            with st.container(border=True):
+                answers.append(st.radio(f"**Pregunta {i}.** {q['q']}", q["options"], index=None, key=f"quiz_{lid}_{i}"))
         submitted = st.form_submit_button("Calificar", type="primary")
 
-    if submitted:
-        correct = 0
+    if submitted or graded:
+        st.session_state[f"graded_{lid}"] = True
+        answers = [st.session_state.get(f"quiz_{lid}_{i}") for i in range(1, len(questions) + 1)]
+        correct = sum(1 for q, a in zip(questions, answers) if a == q["options"][q["answer"]])
+        score = correct / len(questions)
+        c1, c2 = st.columns([1, 3])
+        c1.metric("Resultado", f"{correct}/{len(questions)}", f"{score:.0%}")
+        with c2:
+            if score >= 0.9:
+                st.success("🏆 ¡Excelente! Dominas este módulo.")
+            elif score >= 0.7:
+                st.success("✅ Aprobado. Revisa las preguntas que fallaste antes de seguir.")
+            else:
+                st.warning("📚 Aún no alcanzas el 70%. Repasa las lecciones del módulo y vuelve a intentarlo.")
         for i, (q, ans) in enumerate(zip(questions, answers), start=1):
             right = q["options"][q["answer"]]
             if ans == right:
-                correct += 1
-                st.success(f"{i}. Correcto. {q.get('explanation', '')}")
-            elif ans is None:
-                st.warning(f"{i}. Sin responder. Respuesta: **{right}**. {q.get('explanation', '')}")
+                st.markdown(f"✅ **{i}.** {q.get('explanation') or 'Correcto.'}")
             else:
-                st.error(f"{i}. Incorrecto. Respuesta: **{right}**. {q.get('explanation', '')}")
-        score = correct / len(questions)
-        st.metric("Resultado", f"{correct}/{len(questions)}", f"{score:.0%}")
-        if score >= 0.7:
+                st.markdown(f"❌ **{i}.** Respuesta correcta: **{right}**. {q.get('explanation', '')}")
+        if submitted and score >= 0.7:
             st.balloons()
 
 
 # --- Renderizado de Lecciones ---
-def render_lesson_content(lesson):
-    """Muestra el contenido de una lección según su tipo."""
+def render_lesson_content(lesson, user_id=None, module_title=""):
+    """Muestra una lección completa con su capa pedagógica."""
     ctype = lesson["content_type"]
+    meta = lesson_meta(lesson)
+    lesson_hero(lesson, module_title, meta)
+
     if ctype == "video":
         st.video(lesson["content_data"])
-    elif ctype in ("lectura", "practica"):
-        st.markdown(lesson["content_data"], unsafe_allow_html=True)
+        done = True
+    elif ctype == "lectura":
+        done = render_reading(lesson, meta)
+    elif ctype == "practica":
+        render_practice(lesson, meta)
+        done = True
     elif ctype == "quiz":
         render_quiz(lesson)
+        done = False
     else:
         st.write("Contenido de la lección no disponible.")
+        done = False
+
+    if done:
+        render_lab(meta)
+        if meta.get("check"):
+            render_check(lesson, meta["check"])
+    if user_id and ctype != "quiz":
+        render_notes(lesson, user_id)
 
 
 # --- Navegación entre lecciones ---
@@ -101,6 +285,13 @@ def complete_and_go(user_id, lesson_id, next_id):
         utils.update_lesson_progress(user_id, lesson_id, True)
     except Exception as e:
         st.error(f"Error actualizando tu progreso: {e}")
+    # ¿Se completó el módulo con esta lección?
+    course_id = st.session_state.get("current_course_id")
+    for m in utils.get_course_modules_and_lessons(course_id, user_id):
+        ids = [l["lesson_id"] for l in m["lessons"]]
+        if lesson_id in ids and all(l["completed"] for l in m["lessons"]):
+            st.session_state["celebrate"] = True
+            st.session_state["celebrate_module"] = m["title"].split(":")[0]
     if next_id:
         st.session_state["current_lesson_id"] = next_id
     else:
@@ -109,17 +300,18 @@ def complete_and_go(user_id, lesson_id, next_id):
 
 def scroll_to_top(token):
     """Lleva la vista al inicio al abrir una lección (Streamlit conserva el scroll)."""
-    import streamlit.components.v1 as components
-    components.html(
-        f"""<script>
+    html = f"""<script>
         // {token}
         const d = window.parent.document;
         ['[data-testid="stMain"]', '[data-testid="stAppViewContainer"]', 'section.main']
           .forEach(s => {{ const el = d.querySelector(s); if (el) el.scrollTo(0, 0); }});
         window.parent.scrollTo(0, 0);
-        </script>""",
-        height=0,
-    )
+        </script>"""
+    if hasattr(st, "iframe"):
+        st.iframe(html, height=1)
+    else:  # versiones anteriores de Streamlit
+        import streamlit.components.v1 as components
+        components.html(html, height=0)
 
 
 def show_lesson_view(course_id, user_id, lesson_id):
@@ -161,12 +353,14 @@ def show_lesson_view(course_id, user_id, lesson_id):
     # Contenido centrado para facilitar la lectura
     _, center, _ = st.columns([1, 8, 1])
     with center:
+        if st.session_state.pop("celebrate", None):
+            st.balloons()
+            st.success(f"🏅 ¡Completaste el {st.session_state.pop('celebrate_module', 'módulo')}! Sigue así.")
         icon = TYPE_ICONS.get(lesson["content_type"], "📄")
         st.title(f"{icon} {lesson['title']}")
         if lesson["completed"]:
-            st.success("Lección completada")
-        st.divider()
-        render_lesson_content(lesson)
+            st.success("✅ Ya completaste esta lección")
+        render_lesson_content(lesson, user_id, module["title"])
         st.divider()
 
         c1, c2, c3 = st.columns(3)
@@ -231,8 +425,9 @@ def show_course_aula(course_id, user_id):
 
             for module in modules:
                 done = sum(1 for les in module["lessons"] if les["completed"])
+                medal = " 🏅" if done == len(module["lessons"]) else ""
                 with st.expander(
-                    f"**{module['title']}**  ·  {done}/{len(module['lessons'])}",
+                    f"**{module['title']}**  ·  {done}/{len(module['lessons'])}{medal}",
                     expanded=module["module_order"] == 1,
                 ):
                     for lesson in module["lessons"]:
