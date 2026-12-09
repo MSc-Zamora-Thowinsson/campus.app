@@ -1,0 +1,9 @@
+"""Contenido versionado de los cursos del campus.
+
+Cada curso declarado aquí se sincroniza en la base de datos al iniciar la app
+(ver utils.ensure_content). Para activar un curso nuevo, crea su paquete en
+esta carpeta y agrégalo a ALL_COURSES.
+"""
+from .economia import COURSE as ECONOMIA
+
+ALL_COURSES = [ECONOMIA]

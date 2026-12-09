@@ -64,6 +64,36 @@ def init_db_tables(conn):
         event_type TEXT,
         FOREIGN KEY (course_id) REFERENCES courses (course_id) ON DELETE CASCADE
     );
+    CREATE TABLE IF NOT EXISTS assessments (
+        assessment_id TEXT PRIMARY KEY,
+        course_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        assessment_type TEXT,
+        description TEXT,
+        week TEXT,
+        weight REAL,
+        assessment_order INTEGER,
+        FOREIGN KEY (course_id) REFERENCES courses (course_id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS resources (
+        resource_id TEXT PRIMARY KEY,
+        course_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        resource_type TEXT,
+        url TEXT,
+        description TEXT,
+        resource_order INTEGER,
+        FOREIGN KEY (course_id) REFERENCES courses (course_id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS discussion_posts (
+        post_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        course_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        author TEXT,
+        message TEXT NOT NULL,
+        created_at TEXT DEFAULT (datetime('now', '-5 hours')),
+        FOREIGN KEY (course_id) REFERENCES courses (course_id) ON DELETE CASCADE
+    );
     """
     conn.executescript(schema)
     print("Tablas creadas (si no existían).")
@@ -245,5 +275,127 @@ def update_lesson_progress(user_id, lesson_id, completed_status):
             conn.rollback()
             print(f"Error en update_lesson_progress: {e}")
             raise e
+
+
+# --- Sincronización de contenido de cursos (idempotente) ---
+
+def sync_course_content(conn, course):
+    """Inserta o actualiza un curso completo (módulos, lecciones, evaluaciones,
+    recursos y eventos) sin borrar el progreso de los estudiantes."""
+    cur = conn.cursor()
+    cid = course["course_id"]
+
+    cur.execute(
+        """INSERT INTO courses (course_id, title, description, category, image_url, instructor, course_order)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(course_id) DO UPDATE SET
+               title=excluded.title, description=excluded.description,
+               category=excluded.category, image_url=excluded.image_url,
+               instructor=excluded.instructor, course_order=excluded.course_order""",
+        (cid, course["title"], course["description"], course["category"],
+         course["image_url"], course.get("instructor", "J. Zamora"), course["course_order"]),
+    )
+
+    for m_order, module in enumerate(course["modules"], start=1):
+        cur.execute(
+            """INSERT INTO modules (module_id, course_id, title, module_order)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(module_id) DO UPDATE SET
+                   course_id=excluded.course_id, title=excluded.title, module_order=excluded.module_order""",
+            (module["id"], cid, module["title"], m_order),
+        )
+        for l_order, lesson in enumerate(module["lessons"], start=1):
+            cur.execute(
+                """INSERT INTO lessons (lesson_id, module_id, title, content_type, content_data, lesson_order)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(lesson_id) DO UPDATE SET
+                       module_id=excluded.module_id, title=excluded.title,
+                       content_type=excluded.content_type, content_data=excluded.content_data,
+                       lesson_order=excluded.lesson_order""",
+                (lesson["id"], module["id"], lesson["title"], lesson["type"], lesson["content"], l_order),
+            )
+
+    for order, a in enumerate(course.get("assessments", []), start=1):
+        cur.execute(
+            """INSERT INTO assessments (assessment_id, course_id, title, assessment_type, description, week, weight, assessment_order)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(assessment_id) DO UPDATE SET
+                   title=excluded.title, assessment_type=excluded.assessment_type,
+                   description=excluded.description, week=excluded.week,
+                   weight=excluded.weight, assessment_order=excluded.assessment_order""",
+            (a["id"], cid, a["title"], a["type"], a["description"], a["week"], a["weight"], order),
+        )
+
+    for order, r in enumerate(course.get("resources", []), start=1):
+        cur.execute(
+            """INSERT INTO resources (resource_id, course_id, title, resource_type, url, description, resource_order)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(resource_id) DO UPDATE SET
+                   title=excluded.title, resource_type=excluded.resource_type, url=excluded.url,
+                   description=excluded.description, resource_order=excluded.resource_order""",
+            (r["id"], cid, r["title"], r["type"], r.get("url", ""), r["description"], order),
+        )
+
+    for e in course.get("events", []):
+        cur.execute(
+            """INSERT INTO calendar_events (event_id, course_id, title, event_date, event_type)
+               VALUES (?, ?, ?, ?, ?)
+               ON CONFLICT(event_id) DO UPDATE SET
+                   title=excluded.title, event_date=excluded.event_date, event_type=excluded.event_type""",
+            (e["id"], cid, e["title"], e["date"], e["type"]),
+        )
+
+
+@st.cache_resource
+def ensure_content():
+    """Garantiza (una vez por proceso) que las tablas existan y que el contenido
+    versionado en la carpeta `content/` esté cargado en la base de datos."""
+    from content import ALL_COURSES
+    with closing(get_db_connection()) as conn:
+        init_db_tables(conn)
+        try:
+            for course in ALL_COURSES:
+                sync_course_content(conn, course)
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
+            print(f"Error sincronizando contenido: {e}")
+            raise
+    return True
+
+
+@st.cache_data(ttl=60)
+def get_course_assessments(course_id):
+    with closing(get_db_connection()) as conn:
+        rows = conn.execute(
+            "SELECT * FROM assessments WHERE course_id = ? ORDER BY assessment_order", (course_id,)
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+@st.cache_data(ttl=60)
+def get_course_resources(course_id):
+    with closing(get_db_connection()) as conn:
+        rows = conn.execute(
+            "SELECT * FROM resources WHERE course_id = ? ORDER BY resource_order", (course_id,)
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def get_discussion_posts(course_id):
+    with closing(get_db_connection()) as conn:
+        rows = conn.execute(
+            "SELECT * FROM discussion_posts WHERE course_id = ? ORDER BY post_id DESC", (course_id,)
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def add_discussion_post(course_id, user_id, author, message):
+    with closing(get_db_connection()) as conn:
+        conn.execute(
+            "INSERT INTO discussion_posts (course_id, user_id, author, message) VALUES (?, ?, ?, ?)",
+            (course_id, user_id, author, message),
+        )
+        conn.commit()
 
 

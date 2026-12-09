@@ -62,7 +62,7 @@ else:
             # Usar st.data_editor para una vista de tabla moderna
             st.dataframe(
                 df,
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 column_config={
                     "Fecha": st.column_config.DatetimeColumn(

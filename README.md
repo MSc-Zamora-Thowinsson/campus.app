@@ -135,3 +135,11 @@ CREATE TABLE IF NOT EXISTS calendar_events (
         - Se muestra `st.checkbox(lesson['title']`, `value=lesson['completed'])`.
         - Si el usuario hace clic en el checkbox, un callback actualiza la DB `(utils.toggle_progress(...))`.
 4. **Navegación**: El usuario usa la barra lateral de Streamlit para ir a `pages/3_🗓️_Calendario.py`, que simplemente llama a `utils.get_calendar_events()` y los muestra.
+
+6. **Contenido de los cursos (`content/`)**
+
+El contenido de cada curso vive versionado en la carpeta `content/` y se sincroniza automáticamente en `campus.db` al iniciar la app (`utils.ensure_content()`), sin borrar el progreso de los estudiantes.
+
+- `content/economia/`: curso completo de Economía (16 módulos: Microeconomía 1–8 y Macroeconomía 9–16), con lecturas, prácticas en Python, quizzes autocalificables, plan de evaluación, recursos y calendario.
+- Tipos de lección soportados: `lectura`, `practica`, `video` y `quiz` (JSON con preguntas, opciones, respuesta y explicación).
+- Para activar otro curso: crea su paquete en `content/` con la misma estructura y agrégalo a `ALL_COURSES` en `content/__init__.py`.

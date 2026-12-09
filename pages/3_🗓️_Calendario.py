@@ -16,6 +16,7 @@ def load_css():
     except FileNotFoundError:
         pass
 load_css()
+utils.ensure_content()
 
 # --- Lógica de la Página ---
 if 'logged_in' not in st.session_state or not st.session_state['logged_in']:
@@ -62,7 +63,7 @@ else:
             # Usar st.data_editor para una vista de tabla moderna
             st.dataframe(
                 df,
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 column_config={
                     "Fecha": st.column_config.DatetimeColumn(

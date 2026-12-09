@@ -23,6 +23,7 @@ def load_css():
         st.error("Archivo style.css no encontrado. Asegúrate de que esté en el mismo directorio.")
 
 load_css()
+utils.ensure_content()
 
 # --- Inicialización de la DB (Solo se ejecuta una vez) ---
 # Usamos un archivo 'lock' simple para saber si ya se inicializó
@@ -93,10 +94,10 @@ def show_campus():
     # --- Banner Principal con el Logo ---
     logo_path = "images/logoZ.png"
     if os.path.exists(logo_path):
-        st.image(logo_path, use_container_width=True) # El logo como banner principal
+        st.image(logo_path, width="stretch") # El logo como banner principal
     else:
         st.error(f"Logo no encontrado en: {logo_path}. Asegúrate de que el archivo exista.")
-        st.image("https://placehold.co/1200x300/004a99/FFFFFF?text=Bienvenido+al+Campus", use_container_width=True) # Placeholder si no se encuentra
+        st.image("https://placehold.co/1200x300/004a99/FFFFFF?text=Bienvenido+al+Campus", width="stretch") # Placeholder si no se encuentra
         
     st.title(f"🏛️ Campus Digital de {st.session_state['user_name']}")
     
@@ -129,7 +130,7 @@ def show_campus():
                 with cols[j]:
                     # Usamos un st.container() con un nombre de clase CSS para estilizar la tarjeta
                     with st.container(border=True):
-                        st.image(course['image_url'], use_container_width=True)
+                        st.image(course['image_url'], width="stretch")
                         st.subheader(course['title'])
                         st.markdown(f"<span class='tag'>{course['category']}</span>", unsafe_allow_html=True)
                         st.write(course['description'][:100] + "...")
@@ -141,7 +142,7 @@ def show_campus():
                             on_click=select_course,
                             args=(course['course_id'], course['title']),
                             type="primary",
-                            use_container_width=True
+                            width="stretch"
                         )
 
     st.divider()

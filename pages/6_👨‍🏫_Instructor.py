@@ -99,14 +99,14 @@ def show_instructor_page():
             st.image(
                 photo_path,
                 caption="Jesús David Zamora Thowinsson, M.Sc.",
-                use_container_width=True
+                width="stretch"
             )
         else:
             st.warning(f"Tu foto no se encontró en: {photo_path}. Asegúrate de que el archivo exista y se llame 'Logo2.png'.")
             st.image(
                 "https://placehold.co/400x400/eeeeee/cccccc?text=Tu+Foto+Aquí",
                 caption="Jesús David Zamora Thowinsson, M.Sc.",
-                use_container_width=True
+                width="stretch"
             )
 
     with col2:
