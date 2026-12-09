@@ -7,6 +7,7 @@ import simuladores
 import simuladores_ecom  # noqa: F401  (registra los laboratorios de Econometría)
 import figuras
 import figuras_ecom  # noqa: F401  (registra las figuras de Econometría)
+import ejecutor
 
 st.set_page_config(
     page_title="Mis Cursos",
@@ -215,6 +216,7 @@ def render_practice(lesson, meta):
         label = "💻 Ver la solución en Python" if tried else "💻 Ver la solución en Python (inténtalo primero 😉)"
         with st.expander(label):
             st.markdown(codigo)
+            ejecutor.mostrar(re.sub(r"^```python\n|```$", "", codigo.strip()), lid)
             if explicacion:
                 st.markdown(tidy_math(explicacion), unsafe_allow_html=True)
 

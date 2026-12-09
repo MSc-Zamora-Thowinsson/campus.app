@@ -2,8 +2,7 @@
 from ._helpers import lesson as L, quiz, Q, module
 
 SETUP = """
-> **Entorno:** las prácticas usan Python (Google Colab o Jupyter) con las bases de datos del texto de Wooldridge.
-> Instalación: `pip install wooldridge statsmodels linearmodels`
+> **Entorno:** el código de cada práctica se puede ejecutar aquí mismo con el botón «▶ Ejecutar este código en el campus»; las librerías ya están instaladas. Si prefieres trabajarlo en tu computador o en Google Colab: `pip install wooldridge statsmodels linearmodels scikit-learn`
 """
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,11 @@
+streamlit
+pandas
+numpy
+altair
+matplotlib
+sympy
+scipy
+scikit-learn
+statsmodels
+linearmodels
+wooldridge
