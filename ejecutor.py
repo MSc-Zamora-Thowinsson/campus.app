@@ -34,8 +34,10 @@ def ejecutar(codigo: str):
 
 
 def ejecutable(codigo: str) -> bool:
-    """Las prácticas que leen archivos propios del estudiante no se ejecutan en el campus."""
-    return "read_csv(" not in codigo and "read_excel(" not in codigo
+    """Las prácticas que leen archivos propios del estudiante no se ejecutan en el campus.
+    Leer texto escrito dentro del propio código (io.StringIO / BytesIO) sí se permite."""
+    import re
+    return re.search(r"read_(csv|excel)\((?!\s*(io\.)?(StringIO|BytesIO))", codigo) is None
 
 
 def mostrar(codigo: str, clave: str):

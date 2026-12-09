@@ -132,7 +132,7 @@ def populate_db(conn):
             ('ecom_001', 'Econometría', 'Modelos econométricos para el análisis de datos económicos.', 'Econometría', 'https://placehold.co/600x400/3498db/ffffff?text=Econometria', 'J. Zamora', 3),
             # 4. Bioestadística
             ('bio_001', 'Bioestadística', 'Estadística aplicada a las ciencias de la salud y la biología.', 'Estadística', 'https://placehold.co/600x400/9b59b6/ffffff?text=Bioestadistica', 'J. Zamora', 4),
-            # 5. Análisis de Datos (Usamos el ID 'ds_001' para mantener las lecciones demo)
+            # 5. Análisis de Datos
             ('ds_001', 'Análisis de Datos', 'Aprende a usar Pandas, NumPy y Matplotlib para analizar datos.', 'Análisis de Datos', 'https://placehold.co/600x400/34495e/ffffff?text=Analisis+de+Datos', 'J. Zamora', 5),
             # 6. Inteligencia Artificial (Usamos el ID 'ai_001' para mantener los eventos demo)
             ('ai_001', 'Inteligencia Artificial', 'Explora los conceptos clave de la IA, Machine Learning y Deep Learning.', 'Inteligencia Artificial', 'https://placehold.co/600x400/e74c3c/ffffff?text=Inteligencia+Artificial', 'J. Zamora', 6),
@@ -148,25 +148,10 @@ def populate_db(conn):
         # Actualizamos la sentencia INSERT para incluir 7 columnas
         cursor.executemany("INSERT OR IGNORE INTO courses (course_id, title, description, category, image_url, instructor, course_order) VALUES (?, ?, ?, ?, ?, ?, ?)", courses_data)
 
-        # --- Módulos (para ds_001) ---
-        modules_data = [
-            ('ds_001_m01', 'ds_001', 'Módulo 1: Introducción a Pandas', 1),
-            ('ds_001_m02', 'ds_001', 'Módulo 2: Visualización con Matplotlib', 2)
-        ]
-        cursor.executemany("INSERT OR IGNORE INTO modules (module_id, course_id, title, module_order) VALUES (?, ?, ?, ?)", modules_data)
-
-        # --- Lecciones (para ds_001_m01) ---
-        lessons_data = [
-            ('ds_001_l01', 'ds_001_m01', 'Lección 1.1: ¿Qué es un DataFrame?', 'video', 'https://www.youtube.com/watch?v=wEAUH2aJv1s', 1),
-            ('ds_001_l02', 'ds_001_m01', 'Lección 1.2: Lectura de archivos CSV', 'lectura', '### Cómo leer un archivo CSV\nUsamos `pd.read_csv("archivo.csv")` para cargar datos.', 2),
-            ('ds_001_l03', 'ds_001_m01', 'Lección 1.3: Selección de datos (loc, iloc)', 'practica', 'Practica seleccionando filas y columnas de tu DataFrame.', 3),
-            ('ds_001_l04', 'ds_001_m02', 'Lección 2.1: Gráficos de Líneas', 'video', 'https://www.youtube.com/watch?v=wEAUH2aJv1s', 1)
-        ]
-        cursor.executemany("INSERT OR IGNORE INTO lessons (lesson_id, module_id, title, content_type, content_data, lesson_order) VALUES (?, ?, ?, ?, ?, ?)", lessons_data)
+        # Los módulos y lecciones de los cursos se cargan desde content/ (utils.ensure_content).
 
         # --- Calendario ---
         calendar_data = [
-            ('evt_001', 'ds_001', 'Clase en Vivo: Introducción a Pandas', '2025-11-15T18:00:00', 'Clase en Vivo'),
             ('evt_002', 'ai_001', 'Fecha Límite: Ensayo IA', '2025-11-20T23:59:00', 'Fecha Límite'),
             ('evt_003', None, 'Tutoría General: Dudas de Power BI', '2025-11-18T16:00:00', 'Tutoría')
         ]
@@ -349,6 +334,17 @@ def sync_course_content(conn, course):
                    description=excluded.description, resource_order=excluded.resource_order""",
             (r["id"], cid, r["title"], r["type"], r.get("url", ""), r["description"], order),
         )
+
+    obsoletos = course.get("obsolete") or {}
+    for lid in obsoletos.get("lessons", []):
+        for tabla in ("progress", "lesson_notes", "discussion_posts"):
+            try:
+                cur.execute(f"DELETE FROM {tabla} WHERE lesson_id = ?", (lid,))
+            except Exception:
+                pass   # la tabla no tiene esa columna
+        cur.execute("DELETE FROM lessons WHERE lesson_id = ?", (lid,))
+    for eid in obsoletos.get("events", []):
+        cur.execute("DELETE FROM calendar_events WHERE event_id = ?", (eid,))
 
     for e in course.get("events", []):
         cur.execute(

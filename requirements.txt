@@ -9,3 +9,5 @@ scikit-learn
 statsmodels
 linearmodels
 wooldridge
+openpyxl
+pyarrow
