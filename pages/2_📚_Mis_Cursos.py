@@ -10,6 +10,7 @@ import simuladores_ia  # noqa: F401  (registra los laboratorios de Inteligencia 
 import simuladores_bio  # noqa: F401  (registra los laboratorios de Bioestadística)
 import simuladores_ds  # noqa: F401  (registra los laboratorios de Análisis de Datos)
 import simuladores_xl  # noqa: F401  (registra los laboratorios de Excel)
+import simuladores_viz  # noqa: F401  (registra los laboratorios de Visualización)
 import figuras
 import figuras_ecom  # noqa: F401  (registra las figuras de Econometría)
 import figuras_est  # noqa: F401  (registra las figuras de Estadística)
@@ -17,6 +18,7 @@ import figuras_ia  # noqa: F401  (registra las figuras de Inteligencia Artificia
 import figuras_bio  # noqa: F401  (registra las figuras de Bioestadística)
 import figuras_ds  # noqa: F401  (registra las figuras de Análisis de Datos)
 import figuras_xl  # noqa: F401  (registra las figuras de Excel)
+import figuras_viz  # noqa: F401  (registra las figuras de Visualización)
 import ejecutor
 import os
 
