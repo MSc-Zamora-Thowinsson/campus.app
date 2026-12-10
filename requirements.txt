@@ -11,3 +11,4 @@ linearmodels
 wooldridge
 openpyxl
 pyarrow
+psycopg[binary]>=3.2

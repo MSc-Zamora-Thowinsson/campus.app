@@ -248,7 +248,22 @@ def visualizacion():
     guardar(fig, "viz_001")
 
 
+def generica():
+    """Portada para los cursos creados desde el panel que no traen imagen propia."""
+    fig, ax = lienzo("#1e3a8a", "#6366f1", "Nuevo curso")
+    # libro abierto
+    ax.add_patch(Polygon([(2.2, 1.2), (4.5, 1.6), (4.5, 4.6), (2.2, 4.2)], closed=True, fc="white", ec="none", zorder=3))
+    ax.add_patch(Polygon([(6.8, 1.2), (4.5, 1.6), (4.5, 4.6), (6.8, 4.2)], closed=True, fc="#e0e7ff", ec="none", zorder=3))
+    for k in range(5):
+        y = 3.7 - k * 0.45
+        ax.plot([2.55, 4.2], [y, y + 0.17], color="#6366f1", lw=3, alpha=0.6, zorder=4)
+        ax.plot([4.8, 6.45], [y + 0.17, y], color="#6366f1", lw=3, alpha=0.6, zorder=4)
+    ax.add_patch(Circle((7.4, 4.6), 0.45, fc="#fde68a", ec="white", lw=3, zorder=5))
+    ax.text(7.4, 4.58, "+", fontsize=30, ha="center", va="center", color="#1e3a8a", fontweight="bold", zorder=6)
+    guardar(fig, "_nuevo")
+
+
 if __name__ == "__main__":
-    for f in (estadistica, economia, econometria, bioestadistica, analisis, ia, marketing, investigacion, excel, visualizacion):
+    for f in (generica, estadistica, economia, econometria, bioestadistica, analisis, ia, marketing, investigacion, excel, visualizacion):
         f()
     print("Portadas en", OUT)

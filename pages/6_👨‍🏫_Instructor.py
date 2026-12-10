@@ -176,5 +176,5 @@ if st.session_state['logged_in']:
 else:
     st.error("Debes iniciar sesión para ver esta página.")
     # Apuntamos al archivo principal de login
-    st.page_link("1_🏛️_Campus_Digital.py", label="Ir a la página de inicio de sesión", icon="🏠")
+    st.stop()
 

@@ -430,12 +430,12 @@ def show_course_aula(course_id, user_id):
     course_details = utils.get_course_details(course_id)
     if not course_details:
         st.error("No se pudieron cargar los detalles del curso.")
-        st.page_link("1_🏛️_Campus_Digital.py", label="Volver al Campus", icon="🏛️")
+        st.page_link("vistas/catalogo.py", label="Volver al Campus", icon="🏛️")
         return
 
     # --- Header del Curso ---
     st.title(course_details["title"])
-    st.image(_ruta_imagen(course_details["image_url"]), width="stretch")
+    st.image(__import__("vista_comun").imagen_curso(course_details["image_url"]), width="stretch")
     st.markdown(f"<span class='tag'>{course_details['category']}</span>", unsafe_allow_html=True)
     st.markdown(course_details["description"])
 
@@ -568,12 +568,16 @@ def show_course_aula(course_id, user_id):
 # --- Lógica Principal de la Página ---
 if "logged_in" not in st.session_state or not st.session_state["logged_in"]:
     st.warning("Debes iniciar sesión para ver tus cursos.")
-    st.page_link("1_🏛️_Campus_Digital.py", label="Ir a la página de inicio", icon="🏛️")
+    st.stop()
 else:
+    import vista_comun
+    vista_comun.aviso_vista_estudiante()
+    if "current_course_id" in st.session_state and not utils.puede_ver_curso(st.session_state["current_course_id"]):
+        st.error("Este curso no está habilitado para tu cuenta. Si tienes un PIN, agrégalo desde el catálogo.")
+        st.page_link("vistas/catalogo.py", label="Ir al catálogo", icon="🏛️")
+        st.stop()
     if "current_course_id" in st.session_state:
-        st.sidebar.page_link("1_🏛️_Campus_Digital.py", label="Volver al Campus", icon="🏛️")
-        st.sidebar.success(f"Viendo curso:\n**{st.session_state['current_course_title']}**")
-        st.sidebar.button("Cerrar Sesión", on_click=utils.logout, type="primary")
+        st.sidebar.info(f"Viendo curso:\n**{st.session_state['current_course_title']}**")
 
         if st.session_state.get("current_lesson_id"):
             show_lesson_view(
@@ -588,4 +592,4 @@ else:
             )
     else:
         st.info("No has seleccionado ningún curso.")
-        st.page_link("1_🏛️_Campus_Digital.py", label="Ir al Catálogo de Cursos", icon="🏛️")
+        st.page_link("vistas/catalogo.py", label="Ir al Catálogo de Cursos", icon="🏛️")

@@ -13,9 +13,10 @@ load_css()
 
 if 'logged_in' not in st.session_state or not st.session_state['logged_in']:
     st.warning("Debes iniciar sesión para ver los recursos.")
-    st.page_link("1_🏛️_Campus_Digital.py", label="Ir a la página de inicio", icon="🏛️")
+    st.stop()
 else:
-    st.sidebar.button("Cerrar Sesión", on_click=utils.logout, type="primary")
+    import vista_comun
+    vista_comun.aviso_vista_estudiante()
     st.title("💡 Biblioteca de Recursos")
     st.write("Encuentra aquí datasets, notebooks, lecturas y enlaces recomendados para tus cursos.")
     st.info("Plantilla de recursos: agregar filtros por curso, tipo y etiquetas.")

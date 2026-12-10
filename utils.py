@@ -5,8 +5,10 @@ import json
 import os
 from contextlib import closing
 
+import datos
+
 # --- Constantes ---
-DB_FILE = "campus.db"
+DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "campus.db")
 
 # --- Conexión y Setup de DB ---
 
@@ -166,22 +168,47 @@ def populate_db(conn):
 
 # --- Funciones de Autenticación (con caché) ---
 
-@st.cache_data(ttl=300) # Cache por 5 minutos
-def check_login(username, password):
-    """Verifica las credenciales del usuario."""
-    password_hash = hashlib.sha256(password.encode()).hexdigest()
-    with closing(get_db_connection()) as conn:
-        cursor = conn.cursor()
-        cursor.execute("SELECT * FROM users WHERE username = ? AND password_hash = ?", (username, password_hash))
-        user = cursor.fetchone()
-        return dict(user) if user else None
+def iniciar_sesion(usuario, rol):
+    """Guarda en la sesión a la persona que entra (rol 'estudiante' o 'instructor')."""
+    st.session_state["logged_in"] = True
+    st.session_state["user_id"] = usuario["user_id"]
+    st.session_state["user_name"] = usuario["nombre"]
+    st.session_state["rol"] = rol
+    st.session_state["vista_estudiante"] = False
+
 
 def logout():
-    """Limpia la sesión."""
+    """Limpia la sesión; en la siguiente ejecución se muestra la portada (se usa como callback)."""
     for key in list(st.session_state.keys()):
-        if key != 'page_to_rerun':
-            del st.session_state[key]
-    st.rerun()
+        del st.session_state[key]
+
+
+def es_instructor():
+    return st.session_state.get("rol") == "instructor"
+
+
+def cursos_visibles():
+    """Cursos que la persona en sesión puede ver en el catálogo, en orden."""
+    ocultos = datos.cursos_ocultos()
+    cursos = get_all_courses()
+    if es_instructor():
+        return cursos if not st.session_state.get("vista_estudiante") else [c for c in cursos if c["course_id"] not in ocultos]
+    permitidos = datos.cursos_permitidos(st.session_state.get("user_id"))
+    con_contenido = cursos_con_contenido()
+    return [c for c in cursos if c["course_id"] not in ocultos and c["course_id"] in con_contenido
+            and (datos.TODOS in permitidos or c["course_id"] in permitidos)]
+
+
+@st.cache_data(ttl=60)
+def cursos_con_contenido():
+    """Cursos con al menos una lección (los vacíos no se muestran a estudiantes)."""
+    with closing(get_db_connection()) as conn:
+        filas = conn.execute("""SELECT DISTINCT m.course_id FROM modules m JOIN lessons l ON l.module_id = m.module_id""").fetchall()
+        return {r[0] for r in filas}
+
+
+def puede_ver_curso(course_id):
+    return any(c["course_id"] == course_id for c in cursos_visibles())
 
 # --- Funciones de Consulta de Datos (con caché) ---
 
@@ -218,26 +245,17 @@ def get_course_modules_and_lessons(course_id, user_id):
         cursor.execute("SELECT * FROM modules WHERE course_id = ? ORDER BY module_order", (course_id,))
         modules = cursor.fetchall()
         
+        completadas = datos.lecciones_completadas(user_id) if user_id else set()
         course_structure = []
         for module in modules:
             module_dict = dict(module)
             
             # 2. Obtener lecciones para cada módulo
-            cursor.execute("""
-                SELECT 
-                    l.*, 
-                    CASE 
-                        WHEN p.completed = 1 THEN 1
-                        ELSE 0 
-                    END as completed
-                FROM lessons l
-                LEFT JOIN progress p ON l.lesson_id = p.lesson_id AND p.user_id = ?
-                WHERE l.module_id = ?
-                ORDER BY l.lesson_order
-            """, (user_id, module['module_id']))
-            
-            lessons = cursor.fetchall()
-            module_dict['lessons'] = [dict(lesson) for lesson in lessons]
+            cursor.execute("SELECT * FROM lessons WHERE module_id = ? ORDER BY lesson_order", (module['module_id'],))
+            lessons = [dict(lesson) for lesson in cursor.fetchall()]
+            for lesson in lessons:
+                lesson["completed"] = 1 if lesson["lesson_id"] in completadas else 0
+            module_dict['lessons'] = lessons
             course_structure.append(module_dict)
             
         return course_structure
@@ -254,26 +272,9 @@ def get_all_calendar_events():
 # --- Funciones de Escritura de Datos (Sin caché) ---
 
 def update_lesson_progress(user_id, lesson_id, completed_status):
-    """Inserta o actualiza el progreso de una lección para un usuario."""
-    with closing(get_db_connection()) as conn:
-        cursor = conn.cursor()
-        try:
-            cursor.execute("""
-                INSERT INTO progress (user_id, lesson_id, completed)
-                VALUES (?, ?, ?)
-                ON CONFLICT(user_id, lesson_id) 
-                DO UPDATE SET completed = excluded.completed;
-            """, (user_id, lesson_id, bool(completed_status)))
-            conn.commit()
-            
-            # Limpiamos el caché de la función que lee el progreso
-            # para que los cambios se reflejen
-            st.cache_data.clear()
-            
-        except Exception as e:
-            conn.rollback()
-            print(f"Error en update_lesson_progress: {e}")
-            raise e
+    """Guarda el progreso de una lección (en la base persistente de datos.py)."""
+    datos.fijar_progreso(user_id, lesson_id, bool(completed_status))
+    get_course_modules_and_lessons.clear()
 
 
 # --- Sincronización de contenido de cursos (idempotente) ---
@@ -357,7 +358,6 @@ def sync_course_content(conn, course):
         )
 
 
-@st.cache_resource
 def ruta_imagen(url):
     """Devuelve una ruta absoluta para imágenes locales del repositorio; las URL quedan igual."""
     if not url or str(url).startswith(("http://", "https://", "data:")):
@@ -375,12 +375,45 @@ def actualizar_portadas(conn):
             conn.execute("UPDATE courses SET image_url = ? WHERE course_id = ?", (f"images/cursos/{cid}.png", cid))
 
 
+def sincronizar_cursos_panel():
+    """Carga en campus.db los cursos creados desde el panel del instructor (guardados en datos.py)
+    y quita los que se borraron. Se llama al arrancar y cada vez que el instructor guarda."""
+    import panel_cursos
+    with closing(get_db_connection()) as conn:
+        try:
+            vigentes = set()
+            for curso in datos.cursos_panel():
+                sync_course_content(conn, panel_cursos.a_formato_campus(curso))
+                vigentes.add(curso["course_id"])
+            for (cid,) in conn.execute("SELECT course_id FROM courses WHERE course_id LIKE 'pnl_%'").fetchall():
+                if cid not in vigentes:
+                    borrar_curso_contenido(conn, cid)
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
+            print(f"Error sincronizando cursos del panel: {e}")
+    for f in (get_all_courses, get_course_details, get_course_modules_and_lessons, get_all_calendar_events,
+              get_course_assessments, get_course_resources, cursos_con_contenido):
+        f.clear()
+
+
+def borrar_curso_contenido(conn, course_id):
+    mods = [r[0] for r in conn.execute("SELECT module_id FROM modules WHERE course_id = ?", (course_id,)).fetchall()]
+    for m in mods:
+        conn.execute("DELETE FROM lessons WHERE module_id = ?", (m,))
+    for t in ("modules", "assessments", "resources", "calendar_events", "courses"):
+        conn.execute(f"DELETE FROM {t} WHERE course_id = ?", (course_id,))
+
+
+@st.cache_resource(show_spinner="Preparando el campus…")
 def ensure_content():
     """Garantiza (una vez por proceso) que las tablas existan y que el contenido
     versionado en la carpeta `content/` esté cargado en la base de datos."""
     from content import ALL_COURSES
     with closing(get_db_connection()) as conn:
         init_db_tables(conn)
+        if not conn.execute("SELECT 1 FROM courses LIMIT 1").fetchone():
+            populate_db(conn)
         try:
             for course in ALL_COURSES:
                 sync_course_content(conn, course)
@@ -390,6 +423,10 @@ def ensure_content():
             conn.rollback()
             print(f"Error sincronizando contenido: {e}")
             raise
+    try:
+        sincronizar_cursos_panel()
+    except Exception as e:
+        print(f"No se pudieron cargar los cursos del panel: {e}")
     return True
 
 
@@ -412,37 +449,18 @@ def get_course_resources(course_id):
 
 
 def get_discussion_posts(course_id):
-    with closing(get_db_connection()) as conn:
-        rows = conn.execute(
-            "SELECT * FROM discussion_posts WHERE course_id = ? ORDER BY post_id DESC", (course_id,)
-        ).fetchall()
-        return [dict(r) for r in rows]
+    return datos.mensajes_foro(course_id)
 
 
 def add_discussion_post(course_id, user_id, author, message):
-    with closing(get_db_connection()) as conn:
-        conn.execute(
-            "INSERT INTO discussion_posts (course_id, user_id, author, message) VALUES (?, ?, ?, ?)",
-            (course_id, user_id, author, message),
-        )
-        conn.commit()
+    datos.publicar_foro(course_id, user_id, author, message)
 
 
 
 
 def get_lesson_note(user_id, lesson_id):
-    with closing(get_db_connection()) as conn:
-        row = conn.execute("SELECT note FROM lesson_notes WHERE user_id = ? AND lesson_id = ?",
-                           (user_id, lesson_id)).fetchone()
-        return row["note"] if row else ""
+    return datos.nota(user_id, lesson_id)
 
 
 def save_lesson_note(user_id, lesson_id, note):
-    with closing(get_db_connection()) as conn:
-        conn.execute(
-            """INSERT INTO lesson_notes (user_id, lesson_id, note) VALUES (?, ?, ?)
-               ON CONFLICT(user_id, lesson_id) DO UPDATE SET note = excluded.note,
-               updated_at = datetime('now', '-5 hours')""",
-            (user_id, lesson_id, note),
-        )
-        conn.commit()
+    datos.guardar_nota(user_id, lesson_id, note)

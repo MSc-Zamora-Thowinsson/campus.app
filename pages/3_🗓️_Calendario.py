@@ -21,13 +21,15 @@ utils.ensure_content()
 # --- Lógica de la Página ---
 if 'logged_in' not in st.session_state or not st.session_state['logged_in']:
     st.warning("Debes iniciar sesión para ver el calendario.")
-    st.page_link("1_🏛️_Campus_Digital.py", label="Ir a la página de inicio", icon="🏛️")
+    st.stop()
 else:
-    st.sidebar.button("Cerrar Sesión", on_click=utils.logout, type="primary")
+    import vista_comun
+    vista_comun.aviso_vista_estudiante()
     st.title("🗓️ Calendario Unificado")
     st.write("Aquí puedes ver todas tus fechas importantes: clases en vivo, fechas límite y tutorías.")
     
-    events = utils.get_all_calendar_events()
+    visibles = {c["course_id"] for c in utils.cursos_visibles()}
+    events = [e for e in utils.get_all_calendar_events() if e["course_id"] in visibles]
     
     if not events:
         st.info("No hay eventos en el calendario.")
@@ -37,7 +39,7 @@ else:
             df = pd.DataFrame(events)
             
             # Unir con nombres de cursos para claridad
-            courses = utils.get_all_courses()
+            courses = utils.cursos_visibles()
             courses_df = pd.DataFrame(courses)[['course_id', 'title']]
             courses_df = courses_df.rename(columns={'title': 'Curso'})
             
