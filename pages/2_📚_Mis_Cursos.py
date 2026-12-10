@@ -18,6 +18,15 @@ import figuras_bio  # noqa: F401  (registra las figuras de Bioestadística)
 import figuras_ds  # noqa: F401  (registra las figuras de Análisis de Datos)
 import figuras_xl  # noqa: F401  (registra las figuras de Excel)
 import ejecutor
+import os
+
+def _ruta_imagen(url):
+    """Ruta absoluta para imágenes locales del repositorio (images/...); las URL quedan igual."""
+    if not url or str(url).startswith(("http://", "https://", "data:")):
+        return url
+    ruta = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), *str(url).split("/"))
+    return ruta if os.path.exists(ruta) else url
+
 
 st.set_page_config(
     page_title="Mis Cursos",
@@ -426,7 +435,7 @@ def show_course_aula(course_id, user_id):
 
     # --- Header del Curso ---
     st.title(course_details["title"])
-    st.image(utils.ruta_imagen(course_details["image_url"]), width="stretch")
+    st.image(_ruta_imagen(course_details["image_url"]), width="stretch")
     st.markdown(f"<span class='tag'>{course_details['category']}</span>", unsafe_allow_html=True)
     st.markdown(course_details["description"])
 

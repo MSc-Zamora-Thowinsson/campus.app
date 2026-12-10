@@ -4,6 +4,15 @@ import sqlite3
 from contextlib import closing
 import os # Importar os para manejo de rutas
 
+
+def _ruta_imagen(url):
+    """Ruta absoluta para imágenes locales del repositorio (images/...); las URL quedan igual."""
+    if not url or str(url).startswith(("http://", "https://", "data:")):
+        return url
+    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), *str(url).split("/"))
+    return ruta if os.path.exists(ruta) else url
+
+
 # --- Configuración de la Página ---
 # Esto debe ser el primer comando de Streamlit
 st.set_page_config(
@@ -131,7 +140,7 @@ def show_campus():
                 with cols[j]:
                     # Usamos un st.container() con un nombre de clase CSS para estilizar la tarjeta
                     with st.container(border=True):
-                        st.image(utils.ruta_imagen(course['image_url']), width="stretch")
+                        st.image(_ruta_imagen(course['image_url']), width="stretch")
                         st.subheader(course['title'])
                         st.markdown(f"<span class='tag'>{course['category']}</span>", unsafe_allow_html=True)
                         st.write(course['description'][:100] + "...")
