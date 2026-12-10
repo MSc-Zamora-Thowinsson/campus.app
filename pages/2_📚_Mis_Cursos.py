@@ -9,12 +9,14 @@ import simuladores_est  # noqa: F401  (registra los laboratorios de Estadística
 import simuladores_ia  # noqa: F401  (registra los laboratorios de Inteligencia Artificial)
 import simuladores_bio  # noqa: F401  (registra los laboratorios de Bioestadística)
 import simuladores_ds  # noqa: F401  (registra los laboratorios de Análisis de Datos)
+import simuladores_xl  # noqa: F401  (registra los laboratorios de Excel)
 import figuras
 import figuras_ecom  # noqa: F401  (registra las figuras de Econometría)
 import figuras_est  # noqa: F401  (registra las figuras de Estadística)
 import figuras_ia  # noqa: F401  (registra las figuras de Inteligencia Artificial)
 import figuras_bio  # noqa: F401  (registra las figuras de Bioestadística)
 import figuras_ds  # noqa: F401  (registra las figuras de Análisis de Datos)
+import figuras_xl  # noqa: F401  (registra las figuras de Excel)
 import ejecutor
 
 st.set_page_config(
@@ -194,6 +196,12 @@ def render_practice(lesson, meta):
 
     with st.container(border=True):
         st.markdown(tidy_math(enunciado), unsafe_allow_html=True)
+        if meta.get("libro"):
+            import libros_excel
+            st.download_button("📥 Descargar el libro de práctica", data=lambda: libros_excel.generar(meta["libro"]),
+                               file_name=libros_excel.nombre_archivo(meta["libro"]),
+                               mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                               key=f"libro_{lid}", type="primary", on_click="ignore")
 
     retos = meta.get("retos") or []
     if retos:
