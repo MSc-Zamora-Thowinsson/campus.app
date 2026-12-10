@@ -426,7 +426,7 @@ def show_course_aula(course_id, user_id):
 
     # --- Header del Curso ---
     st.title(course_details["title"])
-    st.image(course_details["image_url"], width="stretch")
+    st.image(utils.ruta_imagen(course_details["image_url"]), width="stretch")
     st.markdown(f"<span class='tag'>{course_details['category']}</span>", unsafe_allow_html=True)
     st.markdown(course_details["description"])
 

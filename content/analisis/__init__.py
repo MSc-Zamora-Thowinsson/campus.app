@@ -103,7 +103,7 @@ COURSE = {
     "title": "Análisis de Datos",
     "description": DESCRIPTION.strip(),
     "category": "Análisis de Datos",
-    "image_url": "https://placehold.co/600x400/34495e/ffffff?text=An%C3%A1lisis+de+Datos",
+    "image_url": f"images/cursos/{COURSE_ID}.png",
     "instructor": "J. Zamora",
     "course_order": 5,
     "modules": MODULES,

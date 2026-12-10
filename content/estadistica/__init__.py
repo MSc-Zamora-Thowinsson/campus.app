@@ -121,7 +121,7 @@ COURSE = {
     "title": "Estadística Aplicada",
     "description": DESCRIPTION.strip(),
     "category": "Estadística",
-    "image_url": "https://placehold.co/600x400/1abc9c/ffffff?text=Estadistica+Aplicada",
+    "image_url": f"images/cursos/{COURSE_ID}.png",
     "instructor": "J. Zamora",
     "course_order": 1,
     "modules": MODULES,

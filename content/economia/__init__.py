@@ -164,7 +164,7 @@ COURSE = {
     "title": "Economía (Macroeconomía y Microeconomía)",
     "description": DESCRIPTION.strip(),
     "category": "Economía",
-    "image_url": "https://placehold.co/600x400/2ecc71/ffffff?text=Economia",
+    "image_url": f"images/cursos/{COURSE_ID}.png",
     "instructor": "J. Zamora",
     "course_order": 2,
     "modules": MODULES,

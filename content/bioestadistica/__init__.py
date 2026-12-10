@@ -113,7 +113,7 @@ COURSE = {
     "title": "Bioestadística",
     "description": DESCRIPTION.strip(),
     "category": "Estadística",
-    "image_url": "https://placehold.co/600x400/0d9488/ffffff?text=Bioestad%C3%ADstica",
+    "image_url": f"images/cursos/{COURSE_ID}.png",
     "instructor": "J. Zamora",
     "course_order": 4,
     "modules": MODULES,

@@ -131,7 +131,7 @@ def show_campus():
                 with cols[j]:
                     # Usamos un st.container() con un nombre de clase CSS para estilizar la tarjeta
                     with st.container(border=True):
-                        st.image(course['image_url'], width="stretch")
+                        st.image(utils.ruta_imagen(course['image_url']), width="stretch")
                         st.subheader(course['title'])
                         st.markdown(f"<span class='tag'>{course['category']}</span>", unsafe_allow_html=True)
                         st.write(course['description'][:100] + "...")

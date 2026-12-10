@@ -129,7 +129,7 @@ COURSE = {
     "title": "Econometría",
     "description": DESCRIPTION.strip(),
     "category": "Econometría",
-    "image_url": "https://placehold.co/600x400/3498db/ffffff?text=Econometria",
+    "image_url": f"images/cursos/{COURSE_ID}.png",
     "instructor": "J. Zamora",
     "course_order": 3,
     "modules": MODULES,

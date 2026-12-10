@@ -103,7 +103,7 @@ COURSE = {
     "title": "Excel (Básico, Intermedio y Avanzado)",
     "description": DESCRIPTION.strip(),
     "category": "Ofimática",
-    "image_url": "https://placehold.co/600x400/27ae60/ffffff?text=Excel",
+    "image_url": f"images/cursos/{COURSE_ID}.png",
     "instructor": "J. Zamora",
     "course_order": 9,
     "modules": MODULES,

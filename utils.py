@@ -2,6 +2,7 @@ import streamlit as st
 import sqlite3
 import hashlib # Para hashear contraseñas
 import json
+import os
 from contextlib import closing
 
 # --- Constantes ---
@@ -125,25 +126,25 @@ def populate_db(conn):
         # --- Cursos ---
         # REEMPLAZAMOS la lista de cursos por la lista completa y en orden
         courses_data = [
-            ('stat_001', 'Estadística Aplicada', 'Domina las técnicas estadísticas para la toma de decisiones.', 'Estadística', 'https://placehold.co/600x400/1abc9c/ffffff?text=Estadistica+Aplicada', 'J. Zamora', 1),
+            ('stat_001', 'Estadística Aplicada', 'Domina las técnicas estadísticas para la toma de decisiones.', 'Estadística', 'images/cursos/stat_001.png', 'J. Zamora', 1),
             # 2. Economía
-            ('econ_001', 'Economía (Macroeconomía y Microeconomía)', 'Principios fundamentales de Microeconomía y Macroeconomía.', 'Economía', 'https://placehold.co/600x400/2ecc71/ffffff?text=Economia', 'J. Zamora', 2),
+            ('econ_001', 'Economía (Macroeconomía y Microeconomía)', 'Principios fundamentales de Microeconomía y Macroeconomía.', 'Economía', 'images/cursos/econ_001.png', 'J. Zamora', 2),
             # 3. Econometría
-            ('ecom_001', 'Econometría', 'Modelos econométricos para el análisis de datos económicos.', 'Econometría', 'https://placehold.co/600x400/3498db/ffffff?text=Econometria', 'J. Zamora', 3),
+            ('ecom_001', 'Econometría', 'Modelos econométricos para el análisis de datos económicos.', 'Econometría', 'images/cursos/ecom_001.png', 'J. Zamora', 3),
             # 4. Bioestadística
-            ('bio_001', 'Bioestadística', 'Estadística aplicada a las ciencias de la salud y la biología.', 'Estadística', 'https://placehold.co/600x400/9b59b6/ffffff?text=Bioestadistica', 'J. Zamora', 4),
+            ('bio_001', 'Bioestadística', 'Estadística aplicada a las ciencias de la salud y la biología.', 'Estadística', 'images/cursos/bio_001.png', 'J. Zamora', 4),
             # 5. Análisis de Datos
-            ('ds_001', 'Análisis de Datos', 'Aprende a usar Pandas, NumPy y Matplotlib para analizar datos.', 'Análisis de Datos', 'https://placehold.co/600x400/34495e/ffffff?text=Analisis+de+Datos', 'J. Zamora', 5),
+            ('ds_001', 'Análisis de Datos', 'Aprende a usar Pandas, NumPy y Matplotlib para analizar datos.', 'Análisis de Datos', 'images/cursos/ds_001.png', 'J. Zamora', 5),
             # 6. Inteligencia Artificial (Usamos el ID 'ai_001' para mantener los eventos demo)
-            ('ai_001', 'Inteligencia Artificial', 'Explora los conceptos clave de la IA, Machine Learning y Deep Learning.', 'Inteligencia Artificial', 'https://placehold.co/600x400/e74c3c/ffffff?text=Inteligencia+Artificial', 'J. Zamora', 6),
+            ('ai_001', 'Inteligencia Artificial', 'Explora los conceptos clave de la IA, Machine Learning y Deep Learning.', 'Inteligencia Artificial', 'images/cursos/ai_001.png', 'J. Zamora', 6),
             # 7. Marketing Digital
-            ('mkt_001', 'Marketing Digital', 'Estrategias y herramientas para el marketing en la era digital.', 'Marketing', 'https://placehold.co/600x400/e67e22/ffffff?text=Marketing+Digital', 'J. Zamora', 7),
+            ('mkt_001', 'Marketing Digital', 'Estrategias y herramientas para el marketing en la era digital.', 'Marketing', 'images/cursos/mkt_001.png', 'J. Zamora', 7),
             # 8. Investigación de Mercados
-            ('im_001', 'Investigación de Mercados', 'Metodologías para entender al consumidor y al mercado.', 'Marketing', 'https://placehold.co/600x400/f1c40f/000000?text=Investigacion+de+Mercados', 'J. Zamora', 8),
+            ('im_001', 'Investigación de Mercados', 'Metodologías para entender al consumidor y al mercado.', 'Marketing', 'images/cursos/im_001.png', 'J. Zamora', 8),
             # 9. Excel
-            ('excel_001', 'Excel (Básico, Intermedio y Avanzado)', 'Desde tablas dinámicas hasta macros, domina Excel.', 'Ofimática', 'https://placehold.co/600x400/27ae60/ffffff?text=Excel', 'J. Zamora', 9),
+            ('excel_001', 'Excel (Básico, Intermedio y Avanzado)', 'Desde tablas dinámicas hasta macros, domina Excel.', 'Ofimática', 'images/cursos/excel_001.png', 'J. Zamora', 9),
             # 10. Visualización de Datos
-            ('viz_001', 'Visualización de Datos', 'Aprende a contar historias con datos usando Python, RStudio y Power BI.', 'Visualización', 'https://placehold.co/600x400/c0392b/ffffff?text=Visualizacion+de+Datos', 'J. Zamora', 10)
+            ('viz_001', 'Visualización de Datos', 'Aprende a contar historias con datos usando Python, RStudio y Power BI.', 'Visualización', 'images/cursos/viz_001.png', 'J. Zamora', 10)
         ]
         # Actualizamos la sentencia INSERT para incluir 7 columnas
         cursor.executemany("INSERT OR IGNORE INTO courses (course_id, title, description, category, image_url, instructor, course_order) VALUES (?, ?, ?, ?, ?, ?, ?)", courses_data)
@@ -357,6 +358,23 @@ def sync_course_content(conn, course):
 
 
 @st.cache_resource
+def ruta_imagen(url):
+    """Devuelve una ruta absoluta para imágenes locales del repositorio; las URL quedan igual."""
+    if not url or str(url).startswith(("http://", "https://", "data:")):
+        return url
+    ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), url)
+    return ruta if os.path.exists(ruta) else url
+
+
+def actualizar_portadas(conn):
+    """Apunta cada curso a su portada local (images/cursos/<course_id>.png) si el archivo existe.
+    Cubre también los cursos del catálogo que todavía no tienen contenido versionado."""
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)), "images", "cursos")
+    for (cid,) in conn.execute("SELECT course_id FROM courses").fetchall():
+        if os.path.exists(os.path.join(base, f"{cid}.png")):
+            conn.execute("UPDATE courses SET image_url = ? WHERE course_id = ?", (f"images/cursos/{cid}.png", cid))
+
+
 def ensure_content():
     """Garantiza (una vez por proceso) que las tablas existan y que el contenido
     versionado en la carpeta `content/` esté cargado en la base de datos."""
@@ -366,6 +384,7 @@ def ensure_content():
         try:
             for course in ALL_COURSES:
                 sync_course_content(conn, course)
+            actualizar_portadas(conn)
             conn.commit()
         except Exception as e:
             conn.rollback()

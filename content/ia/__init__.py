@@ -119,7 +119,7 @@ COURSE = {
     "title": "Inteligencia Artificial",
     "description": DESCRIPTION.strip(),
     "category": "Inteligencia Artificial",
-    "image_url": "https://placehold.co/600x400/e74c3c/ffffff?text=Inteligencia+Artificial",
+    "image_url": f"images/cursos/{COURSE_ID}.png",
     "instructor": "J. Zamora",
     "course_order": 6,
     "modules": MODULES,
